@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅遊扭蛋機 Travel Gacha</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Anton&display=swap" rel="stylesheet">
+  
+  <style>
+    /* 自定義樣式與變數 */
+    :root {
+      --brand-orange: #F6C1A1; /* 旅遊扭蛋機橘色 */
+      --brand-neon: #FFDC35;
+      --brand-black: #0d0d0d;
+      --brand-paper: #F5F2ED;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--brand-paper);
+      color: var(--brand-black);
+      margin: 0;
+      padding-bottom: 100px;
+    }
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-accent { font-family: 'Anton', sans-serif; }
+
+    .brutal-border {
+      border: 2px solid var(--brand-black);
+      box-shadow: 4px 4px 0px 0px rgba(0,0,0,1);
+    }
+
+    .brutal-button {
+      border: 2px solid var(--brand-black);
+      box-shadow: 4px 4px 0px 0px rgba(0,0,0,1);
+      background-color: var(--brand-orange);
+      color: var(--brand-black);
+      font-weight: bold;
+      transition: all 0.1s ease;
+    }
+
+    .brutal-button:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px 0px rgba(0,0,0,1);
+    }
+
+    .brutal-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 轉蛋機旋轉動畫 */
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-custom {
+      animation: spin 1s linear infinite;
+    }
+
+    /* 轉蛋球跳動 */
+    @keyframes bounce-ball {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(10px, -15px) rotate(90deg); }
+      50% { transform: translate(-10px, 10px) rotate(180deg); }
+      75% { transform: translate(15px, 5px) rotate(270deg); }
+    }
+    .ball-spinning {
+      animation: bounce-ball 0.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Babel for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // --- Mock google.script.run for local testing ---
+    if (typeof google === 'undefined') {
+      const mockDestinations = [
+        { destination: "尼泊爾 - 加德滿都", food: "Momo 餃子", activity: "參訪博拿佛塔", desc: "感受喜馬拉雅山腳下的靈性氛圍。", img: "https://yas.io/hk/blog/wp-content/uploads/2020/08/%E5%B0%BC%E6%B3%8A%E7%88%BE_Blog.jpg" },
+        { destination: "冰島 - 雷克雅維克", food: "羊肉湯", activity: "追逐極光", desc: "在世界的盡頭體驗冰與火的交織。", img: "https://images.unsplash.com/photo-1504829857797-ddff29c27927" },
+        { destination: "秘魯 - 庫斯科", food: "天竺鼠料理", activity: "探索馬丘比丘", desc: "走進印加帝國的失落之城。", img: "https://images.unsplash.com/photo-1526392060635-9d6019884377" },
+        { destination: "納米比亞 - 蘇絲斯黎", food: "野味燒烤", activity: "攀登 45 號沙丘", desc: "見證世界上最古老的紅色沙漠。", img: "https://images.unsplash.com/photo-1516426122078-c23e76319801" },
+        { destination: "土耳其 - 卡帕多奇亞", food: "陶罐燉肉", activity: "搭乘熱氣球", desc: "在奇岩怪石間俯瞰如夢似幻的晨曦。", img: "https://www.newamazing.com.tw/eWeb_newamazing/IMGDB/000143/000188/00005212.JPG" },
+        { destination: "日本 - 京都", food: "懷石料理", activity: "穿和服逛清水寺", desc: "體驗古都的寧靜與優雅。", img: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e" },
+        { destination: "埃及 - 開羅", food: "庫莎麗 (Koshary)", activity: "參觀吉薩大金字塔", desc: "穿越時空，見證人類文明的奇蹟。", img: "https://images.unsplash.com/photo-1503177119275-0aa32b3a9368" },
+        { destination: "巴西 - 里約熱內盧", food: "巴西窯烤 (Churrasco)", activity: "登上救世基督像", desc: "在熱情的森巴節奏中俯瞰迷人的海岸線。", img: "https://images.unsplash.com/photo-1483729558449-99ef09a8c325" },
+        { destination: "希臘 - 聖托里尼", food: "穆薩卡 (Moussaka)", activity: "欣賞伊亞夕陽", desc: "在藍白相間的建築群中尋找最浪漫的瞬間。", img: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff" },
+        { destination: "摩洛哥 - 馬拉喀什", food: "塔吉鍋 (Tagine)", activity: "漫步德吉瑪廣場", desc: "走進一千零一夜的魔幻市集。", img: "https://images.unsplash.com/photo-1539020140153-e479b8c22e70" },
+        { destination: "越南 - 河內", food: "越南河粉 (Phở)", activity: "搭船遊覽下龍灣", desc: "在海上桂林的奇景中品味悠閒時光。", img: "https://images.unsplash.com/photo-1528127269322-539801943592" },
+        { destination: "瑞士 - 策馬特", food: "起司鍋 (Fondue)", activity: "遠眺馬特洪峰", desc: "在純淨的阿爾卑斯山區呼吸最清新的空氣。", img: "https://img.natgeomedia.com/userfiles/sm/sm1920_images_A1/9138/2019081937561289.jpg" },
+        { destination: "墨西哥 - 墨西哥城", food: "塔可餅 (Tacos)", activity: "參觀太陽金字塔", desc: "感受古文明與現代藝術的激烈碰撞。", img: "https://images.unsplash.com/photo-1518105779142-d975f22f1b0a" },
+        { destination: "南非 - 開普敦", food: "南非乾肉 (Biltong)", activity: "搭纜車上桌山", desc: "在兩大洋交匯處見證大自然的鬼斧神工。", img: "https://images.unsplash.com/photo-1580060839134-75a5edca2e99" },
+        { destination: "南韓 - 首爾", food: "韓式炸雞", activity: "穿韓服遊景福宮", desc: "在潮流與傳統之間切換自如。", img: "https://images.unsplash.com/photo-1517154421773-0529f29ea451" },
+        { destination: "義大利 - 佛羅倫斯", food: "丁骨牛排", activity: "參觀聖母百花大教堂", desc: "沉浸在文藝復興時期的藝術氣息中。", img: "https://hips.hearstapps.com/hmg-prod/images/piazza-dei-miracoli-the-leaning-tower-and-the-duomo-royalty-free-image-1711092818.jpg?crop=0.99953xw:1xh;center,top" },
+        { destination: "澳大利亞 - 雪梨", food: "肉派 (Meat Pie)", activity: "參觀雪梨歌劇院", desc: "在南半球的陽光下感受現代建築之美。", img: "https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9" },
+        { destination: "台灣 - 台北", food: "牛肉麵", activity: "登上台北 101", desc: "體驗這座充滿人情味與美食的活力城市。", img: "https://goldcard.nat.gov.tw/cms-uploads/taipei-101.jpg" },
+        { destination: "西班牙 - 巴塞隆納", food: "海鮮燉飯 (Paella)", activity: "參觀聖家堂", desc: "走進高第的魔幻建築世界。", img: "https://images.unsplash.com/photo-1583422409516-2895a77efded" },
+        { destination: "葡萄牙 - 里斯本", food: "葡式蛋塔", activity: "搭乘 28 號黃色電車", desc: "在充滿歷史感的石板路上穿梭。", img: "https://images.unsplash.com/photo-1585208798174-6cedd86e019a" },
+        { destination: "俄羅斯 - 莫斯科", food: "羅宋湯", activity: "漫步紅場", desc: "見證壯麗的洋蔥頭教堂與歷史底蘊。", img: "https://images.unsplash.com/photo-1513326738677-b964603b136d" },
+        { destination: "法國 - 巴黎", food: "法式可頌", activity: "登上艾菲爾鐵塔", desc: "在浪漫之都尋找最優雅的瞬間。", img: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34" },
+        { destination: "英國 - 倫敦", food: "英式下午茶", activity: "搭乘倫敦眼", desc: "俯瞰泰晤士河畔的古典與現代。", img: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad" },
+        { destination: "德國 - 柏林", food: "德國豬腳", activity: "參觀布蘭登堡門", desc: "感受歷史的厚重與現代藝術的交融。", img: "https://images.unsplash.com/photo-1560969184-10fe8719e047" },
+        { destination: "泰國 - 曼谷", food: "泰式炒河粉 (Pad Thai)", activity: "逛大皇宮", desc: "在金碧輝煌的寺廟中感受泰式熱情。", img: "https://cdn2.ettoday.net/images/1834/d1834098.jpg" },
+        { destination: "菲律賓 - 宿霧", food: "烤乳豬 (Lechon)", activity: "與鯨鯊共游", desc: "在湛藍的海水中與海洋巨人相遇。", img: "https://images.unsplash.com/photo-1518509562904-e7ef99cdcc86" },
+        { destination: "緬甸 - 蒲甘", food: "魚湯麵 (Mohinga)", activity: "看萬塔之城的日出", desc: "在數千座佛塔間見證最寧靜的清晨。", img: "https://admin.idaoffice.org/wp-content/uploads/2025/08/pexels-tonywuphotography-5538925-760x450.jpg" },
+        { destination: "荷蘭 - 阿姆斯特丹", food: "荷蘭煎餅 (Stroopwafel)", activity: "搭船遊覽運河", desc: "在鬱金香與風車的國度漫遊。", img: "https://images.unsplash.com/photo-1512470876302-972faa2aa9a4" },
+        { destination: "中國 - 北京", food: "北京烤鴨", activity: "登上萬里長城", desc: "見證人類建築史上的偉大奇蹟。", img: "https://images.unsplash.com/photo-1508804185872-d7badad00f7d" },
+        { destination: "馬來西亞 - 吉隆坡", food: "椰漿飯 (Nasi Lemak)", activity: "與雙子星塔合影", desc: "體驗多元文化交織的城市魅力。", img: "https://upload.wikimedia.org/wikipedia/commons/c/cc/Kuala_Lumpur_Skyline_at_dusk_1.jpg?utm_source=zh.wikivoyage.org&utm_campaign=index&utm_content=original" },
+        { destination: "新加坡 - 濱海灣", food: "海南雞飯", activity: "參觀濱海灣花園", desc: "走進充滿未來感的城市綠洲。", img: "https://blog-static.kkday.com/zh-tw/blog/wp-content/uploads/batch_shutterstock_350452262-2.jpg" },
+        { destination: "美國 - 紐約", food: "紐約起司蛋糕", activity: "漫步中央公園", desc: "在世界之都感受永不停歇的節奏。", img: "https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9" },
+        { destination: "加拿大 - 多倫多", food: "肉汁乳酪薯條 (Poutine)", activity: "登上 CN 塔", desc: "在楓葉之國體驗多元文化的融合。", img: "https://i2.sinaimg.cn/travel/2013/0927/U8159P704DT20130927114631.jpg" },
+        { destination: "蒙古 - 烏蘭巴托", food: "手扒肉", activity: "體驗蒙古包住宿", desc: "在廣闊的大草原上感受遊牧民族的豪情。", img: "https://preview.qiantucdn.com/58pic/74/13/07/86Y58PICSZ2YPamHj7u558PIC_origin_PIC2018.jpg!qt_h320_webp" },
+        { destination: "挪威 - 卑爾根", food: "燻鮭魚", activity: "遊覽峽灣", desc: "在壯麗的峽灣景觀中感受大自然的震撼。", img: "https://img.yaoen.live/pixnet/f9dd40dd0bbb6725bdf076b88fddc968.jpg" },
+        { destination: "瑞典 - 斯德哥爾摩", food: "瑞典肉丸", activity: "參觀瓦薩沉船博物館", desc: "在北歐的威尼斯感受設計與歷史。", img: "https://www.10wallpaper.com/wallpaper/1366x768/1212/Winter_Snow-Stockholm_Sweden_landscape_photography_HD_wallpaper_1366x768.jpg" },
+        { destination: "印度 - 阿格拉", food: "坦都里烤雞", activity: "參觀泰姬瑪哈陵", desc: "見證世上最美麗的愛情紀念碑。", img: "https://vj-prod-website-cms.s3.ap-southeast-1.amazonaws.com/vietject166235757116683434804151679302161938-1713234559164.jpg" },
+        { destination: "匈牙利 - 布達佩斯", food: "牛肉燉湯 (Goulash)", activity: "在塞切尼溫泉泡湯", desc: "在多瑙河畔感受東歐的浪漫與歷史。", img: "https://images.unsplash.com/photo-1551867633-194f125bddfa" },
+        { destination: "芬蘭 - 羅瓦涅米", food: "馴鹿肉", activity: "拜訪聖誕老人村", desc: "在北極圈內尋找童話般的聖誕氛圍。", img: "https://images.unsplash.com/photo-1516939884455-1445c8652f83" },
+        { destination: "印尼 - 峇里島", food: "髒鴨飯", activity: "在烏布梯田漫步", desc: "在眾神之島尋找心靈的寧靜。", img: "https://blog-static.kkday.com/zh-hk/blog/wp-content/uploads/Indonesia_Bali_AShutterstock_535405411.jpg" },
+        { destination: "北韓 - 平壤", food: "平壤冷麵", activity: "參觀主體思想塔", desc: "走進世界上最神祕的國度之一。", img: "https://intranet.travel4u.com.tw/eWeb_t4u/IMGDB/002294/002349/002505/00070035.JPG" }
+      ];
+      window.google = {
+        script: {
+          run: {
+            withSuccessHandler: function(callback) {
+              return {
+                withFailureHandler: function(failCallback) {
+                  return {
+                    generateTravelGacha: function(budget, exclude = []) {
+                      console.log("Mocking GAS call for budget:", budget, "Excluding:", exclude);
+                      setTimeout(() => {
+                        const available = mockDestinations.filter(d => !exclude.includes(d.destination));
+                        const pick = available.length > 0 
+                          ? available[Math.floor(Math.random() * available.length)]
+                          : { destination: "火星 - 奧林帕斯山", food: "太空濃縮膏", activity: "低重力漫步", desc: "你的預算太高了，地球已經裝不下你了！", img: "https://images.unsplash.com/photo-1614728894747-a83421e2b9c9" };
+
+                        callback({
+                          success: true,
+                          data: {
+                            id: Math.random().toString(36).substr(2, 9),
+                            destination: pick.destination,
+                            food: pick.food,
+                            activity: pick.activity,
+                            description: pick.desc,
+                            imageUrl: pick.img,
+                            budget: budget,
+                            unlockedAt: Date.now(),
+                            isCompleted: false
+                          }
+                        });
+                      }, 2000);
+                    }
+                  };
+                }
+              };
+            }
+          }
+        }
+      };
+    }
+
+    // --- Components ---
+
+    const Icon = ({ name, className }) => {
+      const containerRef = useRef(null);
+      
+      useEffect(() => {
+        if (typeof lucide !== 'undefined' && containerRef.current) {
+          // Clear and recreate the target element for Lucide
+          containerRef.current.innerHTML = `<i data-lucide="${name}"></i>`;
+          lucide.createIcons({
+            root: containerRef.current,
+            attrs: {
+              class: className || ''
+            }
+          });
+        }
+      }, [name, className]);
+
+      return <span ref={containerRef} className="inline-flex items-center justify-center"></span>;
+    };
+
+    const GachaMachine = ({ onSpin, isSpinning }) => {
+      const [budget, setBudget] = useState(5000);
+
+      const handleInputChange = (e) => {
+        const val = parseInt(e.target.value);
+        if (isNaN(val)) {
+          setBudget(0);
+        } else {
+          setBudget(Math.max(0, val));
+        }
+      };
+
+      return (
+        <div className="flex flex-col items-center space-y-8 w-full max-w-md mx-auto">
+          <div className="relative w-full aspect-[3/4] flex flex-col items-center">
+            {/* Fox Ears */}
+            <div className="absolute -top-6 left-12 w-16 h-20 bg-[#F6C1A1] rounded-t-full rotate-[-15deg] border-2 border-black z-0" />
+            <div className="absolute -top-6 right-12 w-16 h-20 bg-[#F6C1A1] rounded-t-full rotate-[15deg] border-2 border-black z-0" />
+            
+            {/* Machine Body */}
+            <div className="relative w-full h-full bg-[#F6C1A1] rounded-[60px] p-8 shadow-2xl overflow-hidden border-2 border-black z-10 flex flex-col">
+              <div className="flex justify-between px-12 mb-4">
+                <div className="w-6 h-6 bg-black rounded-full" />
+                <div className="w-6 h-6 bg-black rounded-full" />
+              </div>
+              
+              <div className="flex-1 bg-white/30 rounded-3xl border-4 border-black overflow-hidden relative mb-12">
+                {isSpinning && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm z-20">
+                    <div className="animate-spin-custom">
+                      <Icon name="refresh-cw" className="w-16 h-16 text-[#FFDC35]" />
+                    </div>
+                  </div>
+                )}
+                <div className="grid grid-cols-4 gap-4 p-4 opacity-70">
+                  {[...Array(12)].map((_, i) => (
+                    <div
+                      key={i}
+                      className={`w-10 h-10 rounded-full border-2 border-black ${isSpinning ? 'ball-spinning' : ''} ${
+                        i % 3 === 0 ? 'bg-[#eeced9]' : i % 3 === 1 ? 'bg-[#FFDC35]' : 'bg-[#BD9EE1]'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-24 h-24 bg-black rounded-full flex items-center justify-center border-4 border-white shadow-xl cursor-pointer"
+                   onClick={() => !isSpinning && budget >= 1 && onSpin(budget)}>
+                <div className={`w-16 h-4 bg-white rounded-full ${isSpinning ? 'animate-spin-custom' : ''}`} />
+              </div>
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-20 h-8 bg-black rounded-t-xl" />
+            </div>
+          </div>
+
+          <div className="w-full bg-white p-6 rounded-2xl brutal-border space-y-4">
+            <div className="flex flex-col space-y-2">
+              <label className="text-sm font-bold uppercase">請輸入預算 (TWD)</label>
+              <input 
+                type="number" 
+                min="1"
+                value={budget} 
+                onChange={handleInputChange}
+                className="w-full p-4 border-2 border-black rounded-xl text-center font-bold text-2xl focus:outline-none focus:ring-4 focus:ring-[#F6C1A1]/50"
+                placeholder="例如: 5000"
+              />
+            </div>
+            <button 
+              onClick={() => onSpin(budget)}
+              disabled={isSpinning || budget < 1}
+              className="w-full h-16 text-xl brutal-button flex items-center justify-center gap-2"
+            >
+              <Icon name="sparkles" className="w-6 h-6" />
+              {isSpinning ? '正在尋找冒險...' : '立即轉動扭蛋！'}
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    const GachaResult = ({ result, onBack, onComplete }) => (
+      <div className="max-w-2xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="relative aspect-video rounded-3xl overflow-hidden brutal-border">
+          <img src={result.imageUrl} className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-8">
+            <span className="bg-[#FFDC35] text-black px-3 py-1 rounded-full text-xs font-bold w-fit mb-2">
+              預算: ${result.budget}
+            </span>
+            <h1 className="text-4xl md:text-6xl font-accent text-white uppercase leading-none">{result.destination}</h1>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="bg-white p-6 rounded-2xl brutal-border">
+            <h3 className="flex items-center text-[#eeced9] font-bold mb-2"><Icon name="utensils" className="mr-2" /> 必吃美食</h3>
+            <p className="text-xl font-bold">{result.food}</p>
+          </div>
+          <div className="bg-white p-6 rounded-2xl brutal-border">
+            <h3 className="flex items-center text-[#BD9EE1] font-bold mb-2"><Icon name="camera" className="mr-2" /> 必做一件事</h3>
+            <p className="text-xl font-bold">{result.activity}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl brutal-border italic text-gray-600">
+          "{result.description}"
+        </div>
+
+        <div className="flex gap-4">
+          <button onClick={onBack} className="flex-1 h-14 bg-white brutal-border font-bold">再轉一次</button>
+          <button onClick={onComplete} className="flex-1 h-14 brutal-button flex items-center justify-center gap-2">
+            <Icon name="check-circle" className="w-5 h-5" /> 我要去冒險！
+          </button>
+        </div>
+      </div>
+    );
+
+    const Adventures = ({ adventures, onUpload }) => {
+      const fileInputRef = useRef(null);
+      const [currentUploadId, setCurrentUploadId] = useState(null);
+
+      const triggerUpload = (id) => {
+        setCurrentUploadId(id);
+        fileInputRef.current.click();
+      };
+
+      const handleFileChange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          onUpload(currentUploadId, event.target.result);
+          setCurrentUploadId(null);
+        };
+        reader.readAsDataURL(file);
+      };
+
+      return (
+        <div className="max-w-4xl mx-auto space-y-8">
+          <h1 className="text-4xl font-accent uppercase">我的冒險清單</h1>
+          
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleFileChange} 
+            className="hidden" 
+            accept="image/*"
+          />
+
+          <div className="grid sm:grid-cols-2 gap-6">
+            {adventures.map(adv => (
+              <div key={adv.id} className="bg-white rounded-2xl brutal-border overflow-hidden">
+                <div className="h-48 relative">
+                  <img src={adv.userPhoto || adv.imageUrl} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/40 flex items-end p-4">
+                    <div className="w-full">
+                      <div className="flex justify-between items-center">
+                        <h3 className="text-white font-bold text-xl">{adv.destination}</h3>
+                        {adv.isCompleted && (
+                          <span className="bg-[#FFDC35] text-black text-[10px] px-2 py-1 rounded font-bold uppercase">UNLOCKED</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div className="text-sm text-gray-600 font-bold space-y-1">
+                    <p>🍴 美食：{adv.food}</p>
+                    <p>📸 任務：{adv.activity}</p>
+                  </div>
+                  <button 
+                    onClick={() => triggerUpload(adv.id)}
+                    className={`w-full py-3 font-bold rounded-xl flex items-center justify-center gap-2 border-2 border-black transition-all ${adv.isCompleted ? 'bg-gray-100 text-gray-400 cursor-not-allowed shadow-none' : 'bg-[#FFDC35] text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none'}`}
+                    disabled={adv.isCompleted}
+                  >
+                    <Icon name={adv.isCompleted ? "check-circle" : "camera"} className="w-5 h-5" />
+                    {adv.isCompleted ? '冒險已完成！' : '上傳照片確認任務'}
+                  </button>
+                </div>
+              </div>
+            ))}
+            {adventures.length === 0 && (
+              <div className="col-span-full py-20 text-center bg-gray-50 rounded-3xl border-4 border-dashed border-gray-200">
+                <Icon name="map" className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                <p className="text-gray-400 font-bold text-xl">目前沒有冒險，快去轉一個吧！</p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const Community = ({ adventures, communityPosts, onAddPost }) => {
+      const [isCreating, setIsCreating] = useState(false);
+      const [selectedAdvId, setSelectedAdvId] = useState('');
+      const [comment, setComment] = useState('');
+
+      const handlePublish = () => {
+        if (!selectedAdvId || !comment) return;
+        const adv = adventures.find(a => a.id === selectedAdvId);
+        if (!adv) return;
+
+        const newPost = {
+          id: Date.now(),
+          user: "我 (冒險者)",
+          level: "Lv.1 新手",
+          destination: adv.destination,
+          img: adv.userPhoto || adv.imageUrl,
+          likes: 0,
+          comment: comment
+        };
+
+        onAddPost(newPost);
+        setIsCreating(false);
+        setSelectedAdvId('');
+        setComment('');
+      };
+
+      return (
+        <div className="max-w-6xl mx-auto space-y-8 pb-20">
+          <div className="flex justify-between items-end">
+            <div>
+              <h1 className="text-4xl font-accent uppercase">冒險者社群</h1>
+              <p className="text-gray-500 font-bold">看看其他人在哪裡冒險！</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <button 
+                onClick={() => setIsCreating(!isCreating)}
+                className="brutal-button !bg-[#FFDC35] px-6 py-2 flex items-center gap-2"
+              >
+                <Icon name="plus-circle" className="w-5 h-5" /> {isCreating ? '取消發布' : '分享我的冒險'}
+              </button>
+              <div className="bg-black text-[#FFDC35] px-4 py-2 brutal-border font-mono text-sm hidden md:block">
+                ONLINE: 1,284
+              </div>
+            </div>
+          </div>
+
+          {isCreating && (
+            <div className="bg-white p-6 rounded-2xl brutal-border space-y-4 animate-in fade-in zoom-in duration-300">
+              <h2 className="text-xl font-bold uppercase">分享你的冒險故事</h2>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-bold mb-2">選擇一場冒險</label>
+                    <select 
+                      value={selectedAdvId} 
+                      onChange={(e) => setSelectedAdvId(e.target.value)}
+                      className="w-full p-3 border-2 border-black rounded-xl font-bold"
+                    >
+                      <option value="">-- 請選擇冒險 --</option>
+                      {adventures.map(adv => (
+                        <option key={adv.id} value={adv.id}>{adv.destination}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold mb-2">想說些什麼？</label>
+                    <textarea 
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="分享你的心得、美食推薦或有趣的瞬間..."
+                      className="w-full p-4 border-2 border-black rounded-xl h-32"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col justify-center items-center rounded-2xl p-4 bg-gray-50 border-2 border-dashed border-gray-300 relative min-h-[350px]">
+                  {selectedAdvId ? (
+                    <div className="w-full max-w-[280px] bg-white rounded-2xl brutal-border overflow-hidden scale-90 shadow-2xl">
+                      <div className="relative">
+                        <img 
+                          src={adventures.find(a => a.id === selectedAdvId)?.userPhoto || adventures.find(a => a.id === selectedAdvId)?.imageUrl} 
+                          className="w-full h-40 object-cover" 
+                        />
+                        <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md text-white px-2 py-0.5 rounded-full text-[10px] font-bold">
+                          {adventures.find(a => a.id === selectedAdvId)?.destination}
+                        </div>
+                      </div>
+                      <div className="p-3 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 bg-[#F6C1A1] rounded-full border-2 border-black flex items-center justify-center font-bold text-xs">我</div>
+                          <div>
+                            <p className="font-bold text-xs">我 (冒險者)</p>
+                            <p className="text-[8px] text-[#FFDC35] bg-black px-1 rounded w-fit uppercase">Lv.1 新手</p>
+                          </div>
+                        </div>
+                        <p className="text-xs text-gray-600 italic break-words line-clamp-3">
+                          "{comment || "這裡將顯示你的冒險故事內容..."}"
+                        </p>
+                        <div className="flex justify-between items-center pt-2 border-t border-gray-100 opacity-50">
+                          <div className="flex items-center gap-1 text-red-500 font-bold">
+                            <Icon name="heart" className="w-3 h-3 fill-current" />
+                            <span className="text-[10px]">0</span>
+                          </div>
+                          <Icon name="message-circle" className="w-3 h-3 text-gray-400" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-gray-400 flex flex-col items-center">
+                      <Icon name="layout" className="w-16 h-16 mb-4 opacity-20" />
+                      <p className="font-bold text-sm">請左側選擇冒險</p>
+                      <p className="text-[10px] uppercase tracking-widest mt-1">Select an adventure to preview</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button 
+                onClick={handlePublish}
+                disabled={!selectedAdvId || !comment}
+                className="w-full brutal-button !bg-[#FFDC35] h-14 text-lg"
+              >
+                立即發布到社群牆
+              </button>
+            </div>
+          )}
+
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
+            {communityPosts.map(post => (
+              <div key={post.id} className="break-inside-avoid bg-white rounded-2xl brutal-border overflow-hidden hover:scale-[1.02] transition-transform cursor-pointer">
+                <div className="relative">
+                  <img src={post.img} className="w-full h-auto object-cover" />
+                  <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-xs font-bold">
+                    {post.destination}
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#F6C1A1] rounded-full border-2 border-black flex items-center justify-center font-bold">
+                      {post.user[0]}
+                    </div>
+                    <div>
+                      <p className="font-bold text-sm">{post.user}</p>
+                      <p className="text-[10px] text-[#FFDC35] bg-black px-1 rounded w-fit">{post.level}</p>
+                    </div>
+                  </div>
+                  <p className="text-sm text-gray-600 leading-relaxed">"{post.comment}"</p>
+                  <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                    <div className="flex items-center gap-1 text-red-500 font-bold">
+                      <Icon name="heart" className="w-4 h-4 fill-current" />
+                      <span className="text-xs">{post.likes}</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-gray-400">
+                      <Icon name="message-circle" className="w-4 h-4" />
+                      <span className="text-xs">分享</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    const About = () => (
+      <div className="max-w-4xl mx-auto space-y-12 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <section className="space-y-6">
+          <h2 className="text-4xl font-accent uppercase inline-block border-b-4 border-[#FFDC35] pb-2">網站理念</h2>
+          <div className="bg-white p-8 rounded-3xl brutal-border space-y-4">
+            <p className="text-xl leading-relaxed">
+              旅遊不應該只是清單上的打卡，而是一場充滿驚喜與未知的冒險。
+            </p>
+            <p className="text-gray-600">
+              「旅遊扭蛋機 Travel Gacha」的核心理念在於「偶遇」。在資訊爆炸的時代，我們往往在出發前就已經看遍了所有的攻略與照片。我們希望透過轉蛋的形式，幫你決定下一個冒險目的地，重新找回探索世界的那份純粹與悸動。
+            </p>
+            <div className="flex gap-4 pt-4">
+              <div className="flex-1 p-4 bg-gray-50 rounded-xl border border-black/10">
+                <Icon name="map-pin" className="w-6 h-6 mb-2 text-[#F6C1A1]" />
+                <h4 className="font-bold">打破預設</h4>
+                <p className="text-xs text-gray-500">不再糾結於目的地選擇</p>
+              </div>
+              <div className="flex-1 p-4 bg-gray-50 rounded-xl border border-black/10">
+                <Icon name="compass" className="w-6 h-6 mb-2 text-[#FFDC35]" />
+                <h4 className="font-bold">深度探索</h4>
+                <p className="text-xs text-gray-500">深入各地的特色文化</p>
+              </div>
+              <div className="flex-1 p-4 bg-gray-50 rounded-xl border border-black/10">
+                <Icon name="camera" className="w-6 h-6 mb-2 text-[#BD9EE1]" />
+                <h4 className="font-bold">記錄真實</h4>
+                <p className="text-xs text-gray-500">分享最真實的冒險瞬間</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid md:grid-cols-2 gap-8">
+          <div className="space-y-6">
+            <h2 className="text-3xl font-accent uppercase inline-block border-b-4 border-[#BD9EE1] pb-2">聯絡資訊</h2>
+            <div className="bg-white p-6 rounded-3xl brutal-border space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center border-2 border-black">
+                  <Icon name="mail" className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-bold uppercase">電子郵件</p>
+                  <p className="font-bold">contact@travelgacha.com</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center border-2 border-black">
+                  <Icon name="phone" className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-bold uppercase">客服電話</p>
+                  <p className="font-bold">+886 2 2345 6789</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center border-2 border-black">
+                  <Icon name="map" className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 font-bold uppercase">辦公地址</p>
+                  <p className="font-bold">台北市信義區冒險路 101 號</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <h2 className="text-3xl font-accent uppercase inline-block border-b-4 border-[#eeced9] pb-2">資料來源</h2>
+            <div className="bg-white p-6 rounded-3xl brutal-border space-y-4">
+              <div className="p-4 bg-[#f0f0f0] rounded-2xl border-2 border-black">
+                <h4 className="font-bold flex items-center gap-2 mb-2">
+                   <Icon name="database" className="w-5 h-5" /> 系統資料庫
+                </h4>
+                <p className="text-sm text-gray-600">
+                  目的地資訊與特色美食推薦皆由旅遊專家精選並儲存於本機端資料中心。
+                </p>
+              </div>
+              <div className="p-4 bg-[#f0f0f0] rounded-2xl border-2 border-black">
+                <h4 className="font-bold flex items-center gap-2 mb-2">
+                   <Icon name="image" className="w-5 h-5" /> Unsplash API
+                </h4>
+                <p className="text-sm text-gray-600">
+                  動態目的地圖片資源均透過 Unsplash 高品質圖片庫 API 即時調取。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer className="text-center py-10 opacity-30">
+          <p className="font-accent text-2xl uppercase italic">Keep On Exploring</p>
+          <p className="text-xs font-bold mt-2">&copy; 2026 TRAVEL GACHA TEAM. ALL RIGHTS RESERVED.</p>
+        </footer>
+      </div>
+    );
+
+    const App = () => {
+      const [page, setPage] = useState('gacha');
+      const [isSpinning, setIsSpinning] = useState(false);
+      const [result, setResult] = useState(null);
+      const [adventures, setAdventures] = useState(() => {
+        const saved = localStorage.getItem('gas_travel_adventures');
+        return saved ? JSON.parse(saved) : [];
+      });
+      const [communityPosts, setCommunityPosts] = useState(() => {
+        const saved = localStorage.getItem('gas_travel_community');
+        if (saved) return JSON.parse(saved);
+        return [
+          { id: 1, user: "冒險者 小明", level: "Lv.15 探索者", destination: "尼泊爾 - 加德滿都", img: "https://yas.io/hk/blog/wp-content/uploads/2020/08/%E5%B0%BC%E6%B3%8A%E7%88%BE_Blog.jpg", likes: 124, comment: "這裡的氛圍真的太棒了！預算控制得剛剛好。" },
+          { id: 2, user: "流浪貓", level: "Lv.42 傳奇旅人", destination: "冰島 - 雷克雅維克", img: "https://images.unsplash.com/photo-1476610182048-b716b8518aae", likes: 856, comment: "極光真的不是蓋的，雖然冷但值得。" },
+          { id: 3, user: "美食獵人", level: "Lv.28 饕客", destination: "秘魯 - 庫斯科", img: "https://images.unsplash.com/photo-1526392060635-9d6019884377", likes: 432, comment: "天竺鼠料理比想像中好吃耶！" },
+          { id: 4, user: "攝影師 A", level: "Lv.10 新手", destination: "土耳其 - 卡帕多奇亞", img: "https://www.newamazing.com.tw/eWeb_newamazing/IMGDB/000143/000188/00005212.JPG", likes: 98, comment: "熱氣球升空那一刻我哭了。" },
+          { id: 5, user: "背包客 傑克", level: "Lv.35 冒險大師", destination: "納米比亞 - 蘇絲斯黎", img: "https://images.unsplash.com/photo-1516426122078-c23e76319801", likes: 567, comment: "紅沙漠的日出絕對是人生必看。" },
+          { id: 6, user: "櫻花妹", level: "Lv.22 漫步者", destination: "日本 - 京都", img: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e", likes: 231, comment: "穿和服在清水寺散步，感覺自己回到了過去。" }
+        ];
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('gas_travel_adventures', JSON.stringify(adventures));
+        } catch (e) {
+          console.error("LocalStorage save failed:", e);
+          if (e.name === 'QuotaExceededError') {
+            alert("儲存容量已滿！請刪除部分冒險或使用較小的照片。");
+          }
+        }
+      }, [adventures]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('gas_travel_community', JSON.stringify(communityPosts));
+        } catch (e) {
+          console.error("LocalStorage save failed:", e);
+        }
+      }, [communityPosts]);
+
+      const handleSpin = (budget) => {
+        if (budget < 1) {
+          alert("預算最低需為 1 元！");
+          return;
+        }
+        setIsSpinning(true);
+        
+        // 收集現有的目的地以避免重複
+        const excludeList = adventures.map(a => a.destination);
+        
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res.success) {
+              setResult(res.data);
+              setPage('result');
+            } else {
+              alert("轉蛋失敗: " + res.error);
+            }
+            setIsSpinning(false);
+          })
+          .withFailureHandler((err) => {
+            alert("系統錯誤: " + err);
+            setIsSpinning(false);
+          })
+          .generateTravelGacha(budget, excludeList);
+      };
+
+      const handleComplete = () => {
+        setAdventures([result, ...adventures]);
+        setPage('adventures');
+      };
+
+      return (
+        <div className="min-h-screen p-4 md:p-8">
+          <header className="text-center mb-12">
+            <h1 className="text-5xl md:text-7xl font-accent text-[#F6C1A1] uppercase tracking-tighter">Travel Gacha</h1>
+            <p className="text-sm font-bold tracking-widest text-gray-500 uppercase">旅遊扭蛋機</p>
+          </header>
+
+          <main>
+            {page === 'gacha' && <GachaMachine onSpin={handleSpin} isSpinning={isSpinning} />}
+            {page === 'result' && <GachaResult result={result} onBack={() => setPage('gacha')} onComplete={handleComplete} />}
+            {page === 'adventures' && (
+              <Adventures 
+                adventures={adventures} 
+                onUpload={(id, photoUrl) => setAdventures(adventures.map(a => a.id === id ? {...a, isCompleted: true, userPhoto: photoUrl} : a))} 
+              />
+            )}
+            {page === 'community' && <Community adventures={adventures} communityPosts={communityPosts} onAddPost={(post) => setCommunityPosts([post, ...communityPosts])} />}
+            {page === 'about' && <About />}
+          </main>
+
+          <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex bg-black p-2 rounded-full border-2 border-white/20 backdrop-blur-xl shadow-2xl">
+            <button onClick={() => setPage('gacha')} className={`px-3 md:px-6 py-3 rounded-full font-bold flex items-center gap-2 ${page === 'gacha' || page === 'result' ? 'bg-[#F6C1A1] text-black' : 'text-gray-400'}`}>
+              <Icon name="dice-5" className="w-5 h-5" /> <span>扭蛋</span>
+            </button>
+            <button onClick={() => setPage('adventures')} className={`px-3 md:px-6 py-3 rounded-full font-bold flex items-center gap-2 ${page === 'adventures' ? 'bg-[#F6C1A1] text-black' : 'text-gray-400'}`}>
+              <Icon name="trophy" className="w-5 h-5" /> <span>冒險</span>
+            </button>
+            <button onClick={() => setPage('community')} className={`px-3 md:px-6 py-3 rounded-full font-bold flex items-center gap-2 ${page === 'community' ? 'bg-[#F6C1A1] text-black' : 'text-gray-400'}`}>
+              <Icon name="users" className="w-5 h-5" /> <span>社群</span>
+            </button>
+            <button onClick={() => setPage('about')} className={`px-3 md:px-6 py-3 rounded-full font-bold flex items-center gap-2 ${page === 'about' ? 'bg-[#F6C1A1] text-black' : 'text-gray-400'}`}>
+              <Icon name="info" className="w-5 h-5" /> <span>關於</span>
+            </button>
+          </nav>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
