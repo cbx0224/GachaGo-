@@ -13,6 +13,9 @@ function doGet() {
  * 呼叫 Gemini API 產生轉蛋結果
  */
 function generateTravelGacha(budget, exclude = []) {
+  if (budget < 5000 || budget > 1000000) {
+    return { success: false, error: "預算必須在 5000 到 1,000,000 之間" };
+  }
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || ""; 
   
   const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + apiKey;
