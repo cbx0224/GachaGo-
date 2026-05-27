@@ -629,15 +629,24 @@
       );
     };
 
-    const Community = ({ adventures, communityPosts, onAddPost, likedPosts, onLikePost }) => {
+    const Community = ({ adventures, communityPosts, onAddPost, likedPosts, onLikePost, onRefresh }) => {
       const [isCreating, setIsCreating] = useState(false);
       const [selectedAdvId, setSelectedAdvId] = useState('');
       const [comment, setComment] = useState('');
+      const [isRefreshing, setIsRefreshing] = useState(false);
 
       const completed = adventures.filter(adv => adv.isCompleted);
       const currentLevel = 1 + Math.floor(completed.length / 2);
       const levelTitle = currentLevel >= 4 ? '傳奇旅人' : currentLevel >= 2 ? '菁英探險家' : '新晉冒險家';
       const userLevelTitle = `Lv.${currentLevel} ${levelTitle}`;
+
+      const handleRefreshClick = () => {
+        setIsRefreshing(true);
+        setTimeout(() => {
+          onRefresh();
+          setIsRefreshing(false);
+        }, 800);
+      };
 
       const handlePublish = () => {
         if (!selectedAdvId || !comment) return;
@@ -668,6 +677,14 @@
               <p className="text-gray-500 font-bold">看看其他人在哪裡冒險！</p>
             </div>
             <div className="flex items-center gap-4">
+              <button 
+                onClick={handleRefreshClick}
+                disabled={isRefreshing}
+                className="brutal-button !bg-white px-5 py-2 flex items-center gap-2 hover:bg-gray-50 disabled:opacity-75"
+              >
+                <Icon name="refresh-cw" className={`w-4 h-4 ${isRefreshing ? 'animate-spin-custom' : ''}`} />
+                <span>{isRefreshing ? '通訊中...' : '刷新貼文'}</span>
+              </button>
               <button 
                 onClick={() => setIsCreating(!isCreating)}
                 className="brutal-button !bg-[#FFDC35] px-6 py-2 flex items-center gap-2"
@@ -759,8 +776,17 @@
             </div>
           )}
 
-          <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
-            {communityPosts.map(post => (
+          <div className="relative">
+            {isRefreshing && (
+              <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] flex justify-center items-start pt-20 z-20">
+                <div className="flex items-center gap-3 bg-black text-[#FFDC35] px-6 py-4 rounded-2xl brutal-border font-bold text-sm shadow-2xl animate-bounce">
+                  <Icon name="refresh-cw" className="w-5 h-5 animate-spin-custom text-[#FFDC35]" />
+                  <span>正在通訊中，載入最新冒險...</span>
+                </div>
+              </div>
+            )}
+            <div className={`columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6 transition-opacity duration-300 ${isRefreshing ? 'opacity-30' : 'opacity-100'}`}>
+              {communityPosts.map(post => (
               <div key={post.id} className="break-inside-avoid bg-white rounded-2xl brutal-border overflow-hidden hover:scale-[1.02] transition-transform cursor-pointer">
                 <div className="relative">
                   <img src={post.img} className="w-full h-auto object-cover" />
@@ -802,7 +828,8 @@
                   </div>
                 </div>
               </div>
-            ))}
+             ))}
+            </div>
           </div>
         </div>
       );
@@ -960,6 +987,41 @@
         }
       }, [communityPosts]);
 
+      const postCandidates = useMemo(() => [
+        { user: "冒險者 小明", level: "Lv.15 探索者", destination: "尼泊爾 - 加德滿都", img: "https://yas.io/hk/blog/wp-content/uploads/2020/08/%E5%B0%BC%E6%B3%8A%E7%88%BE_Blog.jpg", comment: "這裡的氛圍真的太棒了！預算控制得剛剛好。" },
+        { user: "流浪貓", level: "Lv.42 傳奇旅人", destination: "冰島 - 雷克雅維克", img: "https://images.unsplash.com/photo-1476610182048-b716b8518aae", comment: "極光真的不是蓋的，雖然冷但值得。" },
+        { user: "金正恩", level: "Lv.28 饕客", destination: "秘魯 - 庫斯科", img: "https://images.unsplash.com/photo-1526392060635-9d6019884377", comment: "天竺鼠料理比想像中好吃耶！" },
+        { user: "攝影師 A", level: "Lv.10 新手", destination: "土耳其 - 卡帕多奇亞", img: "https://www.newamazing.com.tw/eWeb_newamazing/IMGDB/000143/000188/00005212.JPG", comment: "熱氣球升空那一刻我哭了。" },
+        { user: "背包客 傑克", level: "Lv.35 冒險大師", destination: "納米比亞 - 蘇絲斯黎", img: "https://images.unsplash.com/photo-1516426122078-c23e76319801", comment: "紅沙漠的日出絕對是人生必看。" },
+        { user: "櫻花妹", level: "Lv.22 漫步者", destination: "日本 - 京都", img: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e", comment: "穿和服在清水寺散步，感覺自己回到了過去。" },
+        { user: "埃及考古控", level: "Lv.18 探索先鋒", destination: "埃及 - 開羅", img: "https://images.unsplash.com/photo-1503177119275-0aa32b3a9368", comment: "親自摸到金字塔的巨石，那種歷史厚重感無法用言語形容。" },
+        { user: "藍白夢幻手", level: "Lv.30 漫步者", destination: "希臘 - 聖托里尼", img: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff", comment: "在伊亞看著夕陽漸漸落入愛情海，這一輩子都值得了！" },
+        { user: "撒哈拉行者", level: "Lv.25 荒野遊俠", destination: "摩洛哥 - 馬拉喀什", img: "https://images.unsplash.com/photo-1539020140153-e479b8c22e70", comment: "走進摩洛哥的藍色小鎮，彷彿進入了愛麗絲夢遊仙境。" },
+        { user: "阿爾卑斯之王", level: "Lv.50 傳奇旅人", destination: "瑞士 - 策馬特", img: "https://img.natgeomedia.com/userfiles/sm/sm1920_images_A1/9138/2019081937561289.jpg", comment: "早上推開窗戶，馬特洪峰的日照金山就呈現在眼前！" },
+        { user: "泰國吃貨王", level: "Lv.12 饕客", destination: "泰國 - 曼谷", img: "https://cdn2.ettoday.net/images/1834/d1834098.jpg", comment: "火山排骨酸辣夠勁，街頭椰子冰簡直是避暑神器！" },
+        { user: "深海潛水員", level: "Lv.37 冒險巨擘", destination: "菲律賓 - 宿霧", img: "https://images.unsplash.com/photo-1518509562904-e7ef99cdcc86", comment: "與巨大的鯨鯊共游，那種優雅和威嚴一輩子忘不了。" },
+        { user: "台北追浪者", level: "Lv.8 新手", destination: "台灣 - 台北", img: "https://goldcard.nat.gov.tw/cms-uploads/taipei-101.jpg", comment: "在陽明山看夜景，台北有一種不夜城的朦朧美！" }
+      ], []);
+
+      const handleRefresh = () => {
+        const uPosts = communityPosts.filter(p => p.user === "我 (冒險者)");
+        
+        // Shuffle candidates list
+        const shuffled = [...postCandidates].sort(() => 0.5 - Math.random());
+        // Pick top 6 which do not conflict too much, format standard properties
+        const selected = shuffled.slice(0, 6).map((post, idx) => ({
+          id: Date.now() + idx + 1,
+          user: post.user,
+          level: post.level,
+          destination: post.destination,
+          img: post.img,
+          likes: Math.floor(Math.random() * 600) + 40,
+          comment: post.comment
+        }));
+
+        setCommunityPosts([...uPosts, ...selected]);
+      };
+
       const handleSpin = (budget) => {
         if (budget < 5000) {
           alert("預算最低需為 5000 元！");
@@ -1034,12 +1096,13 @@
                 onUpload={(id, photoUrl) => setAdventures(adventures.map(a => a.id === id ? {...a, isCompleted: true, userPhoto: photoUrl} : a))} 
               />
             )}
-            {page === 'community' && (
+             {page === 'community' && (
               <Community 
                 adventures={adventures} 
                 communityPosts={communityPosts} 
                 likedPosts={likedPosts}
                 onLikePost={handleLikePost}
+                onRefresh={handleRefresh}
                 onAddPost={(post) => setCommunityPosts([post, ...communityPosts])} 
               />
             )}
