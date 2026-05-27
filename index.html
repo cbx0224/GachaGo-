@@ -629,7 +629,7 @@
       );
     };
 
-    const Community = ({ adventures, communityPosts, onAddPost }) => {
+    const Community = ({ adventures, communityPosts, onAddPost, likedPosts, onLikePost }) => {
       const [isCreating, setIsCreating] = useState(false);
       const [selectedAdvId, setSelectedAdvId] = useState('');
       const [comment, setComment] = useState('');
@@ -782,10 +782,19 @@
                   </div>
                   <p className="text-sm text-gray-600 leading-relaxed">"{post.comment}"</p>
                   <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-                    <div className="flex items-center gap-1 text-red-500 font-bold">
-                      <Icon name="heart" className="w-4 h-4 fill-current" />
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onLikePost(post.id);
+                      }}
+                      className="flex items-center gap-1.5 text-red-500 font-bold hover:scale-110 active:scale-95 transition-all"
+                    >
+                      <Icon 
+                        name="heart" 
+                        className={`w-4 h-4 ${likedPosts && likedPosts.includes(post.id) ? 'fill-current text-red-500' : 'text-gray-400'}`} 
+                      />
                       <span className="text-xs">{post.likes}</span>
-                    </div>
+                    </button>
                     <div className="flex items-center gap-1 text-gray-400">
                       <Icon name="message-circle" className="w-4 h-4" />
                       <span className="text-xs">分享</span>
@@ -915,6 +924,23 @@
         ];
       });
 
+      const [likedPosts, setLikedPosts] = useState(() => {
+        try {
+          const saved = localStorage.getItem('gas_travel_liked_posts');
+          return saved ? JSON.parse(saved) : [];
+        } catch (e) {
+          return [];
+        }
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('gas_travel_liked_posts', JSON.stringify(likedPosts));
+        } catch (e) {
+          console.error("LocalStorage save failed:", e);
+        }
+      }, [likedPosts]);
+
       useEffect(() => {
         try {
           localStorage.setItem('gas_travel_adventures', JSON.stringify(adventures));
@@ -970,6 +996,28 @@
         setPage('adventures');
       };
 
+      const handleLikePost = (id) => {
+        setLikedPosts(prevLiked => {
+          const isLiked = prevLiked.includes(id);
+          let newLiked;
+          if (isLiked) {
+            newLiked = prevLiked.filter(pId => pId !== id);
+          } else {
+            newLiked = [...prevLiked, id];
+          }
+          
+          setCommunityPosts(prevPosts => 
+            prevPosts.map(post => 
+              post.id === id 
+                ? { ...post, likes: post.likes + (isLiked ? -1 : 1) } 
+                : post
+            )
+          );
+          
+          return newLiked;
+        });
+      };
+
       return (
         <div className="min-h-screen p-4 md:p-8">
           <header className="text-center mb-12">
@@ -986,7 +1034,15 @@
                 onUpload={(id, photoUrl) => setAdventures(adventures.map(a => a.id === id ? {...a, isCompleted: true, userPhoto: photoUrl} : a))} 
               />
             )}
-            {page === 'community' && <Community adventures={adventures} communityPosts={communityPosts} onAddPost={(post) => setCommunityPosts([post, ...communityPosts])} />}
+            {page === 'community' && (
+              <Community 
+                adventures={adventures} 
+                communityPosts={communityPosts} 
+                likedPosts={likedPosts}
+                onLikePost={handleLikePost}
+                onAddPost={(post) => setCommunityPosts([post, ...communityPosts])} 
+              />
+            )}
             {page === 'about' && <About />}
           </main>
 
