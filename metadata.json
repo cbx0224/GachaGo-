@@ -1,5 +1,6 @@
 {
   "name": "Travel Gacha (盲盒式旅遊隨機產生器)",
   "description": "專為有選擇困難症、且想來場冒險的人設計的旅遊隨機產生器。轉動轉蛋機，解鎖你的下一場驚喜旅程！",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
